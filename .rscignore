@@ -1,0 +1,10 @@
+# Files excluded from the Connect bundle. Exact filenames only: this file
+# supports no wildcards, and directory entries are unreliable.
+
+# deploy.R matters more than it looks. rsconnect scans every bundled R file for
+# dependencies, so the rsconnect::deployAPI() call inside it drags rsconnect and
+# its whole tree (httr2, openssl, jose, snowflakeauth, curl, askpass and the
+# rest) into the manifest. Leaving it in took the R build job from roughly
+# twenty packages to forty-three, none of which this API uses at runtime.
+deploy.R
+README.md

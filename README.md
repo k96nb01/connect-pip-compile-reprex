@@ -137,9 +137,21 @@ completed. That endpoint is the test.
 ## Notes
 
 There is no `renv.lock` here on purpose. rsconnect captures R package versions
-from the publishing session's library, which keeps the repository to five files
-and avoids a lockfile restore standing between you and the build you are trying
-to test.
+from the publishing session's library, which keeps the repository small and
+avoids a lockfile restore standing between you and the build you are trying to
+test.
+
+One consequence worth knowing, since it is visible in the log. Without a
+lockfile, rsconnect has no declared R version to work from, so the manifest
+carries a bare pin rather than a constraint and Connect warns about it. The
+same is true of the Python version, which needs a `.python-version`,
+`pyproject.toml`, or `setup.cfg` to become a constraint. Both warnings are
+advisory: Connect falls back to major-minor matching and proceeds.
+
+`deploy.R` and this README are listed in `.rscignore` and do not ship. That is
+not tidiness. rsconnect scans bundled R files for dependencies, so a bundled
+`deploy.R` puts its own `rsconnect::deployAPI()` call into the manifest and
+drags the entire rsconnect dependency tree into the R build.
 
 `rsconnect/` is gitignored. Deployment records carry the publisher's account and
 the numeric id of the content they created, so committing them would make the
