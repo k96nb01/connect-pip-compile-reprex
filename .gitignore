@@ -1,0 +1,14 @@
+.venv/
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
+*.Rproj
+manifest.json
+python/
+
+# Deployment records are per-person: they carry the publisher's account name and
+# the numeric content id of the app they created. Committing them means the next
+# person to clone this repo republishes over someone else's content instead of
+# creating their own.
+rsconnect/

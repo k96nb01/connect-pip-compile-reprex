@@ -1,0 +1,8 @@
+# One dependency, deliberately the most boring one available: pure Python, no
+# compiled extensions, no build-time dependencies, pinned to an exact version.
+#
+# Nothing in this file is ever installed during the failure. Connect crashes
+# while generating python/requirements.txt.lock from it, using the pip and
+# pip-tools it built for itself beforehand. Any requirements.txt at all should
+# produce the same crash.
+toml==0.10.2
