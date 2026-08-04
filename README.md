@@ -48,7 +48,7 @@ Two things follow, and both are the reason this repository is worth publishing:
 
 ## Publishing it
 
-Five commands, from a Workbench or RStudio session on a host that can reach
+A few commands, from a Workbench or RStudio session on a host that can reach
 Connect.
 
 ```bash
@@ -64,10 +64,23 @@ Then in R, with the working directory set to the repository root:
 install.packages(c("plumber", "reticulate", "rsconnect"))  # if not already present
 ```
 
-Edit `deploy.R` to name your own server and account, then run it. The R build
-job installs about eight packages and takes a minute or two on a cold cache. The
-Python build job follows as a separate job with its own key, and that is the one
-that fails.
+Before publishing, it is worth confirming locally that the manifest will
+actually declare a Python environment, because a manifest without one produces
+no Python build job and therefore no failure to look at:
+
+```r
+rsconnect::writeManifest(appDir = ".", python = ".venv/bin/python")
+```
+
+Open the generated `manifest.json` and check that it contains a `"python"`
+block naming a 3.x version. If it does not, the `python` argument did not
+resolve and the path needs fixing. Delete `manifest.json` afterwards, since
+publishing regenerates it.
+
+Then edit `deploy.R` to name your own server and account, and run it. The R
+build job installs plumber, reticulate and their dependencies, which takes a
+few minutes on a cold cache and seconds on a warm one. The Python build job
+follows as a separate job with its own key, and that is the one that fails.
 
 ## Reading the log
 
