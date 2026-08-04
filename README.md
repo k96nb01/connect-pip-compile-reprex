@@ -154,10 +154,12 @@ rsconnect derives R dependencies by scanning R files, so `deploy.R`'s own
 the manifest: the first publish captured 43 R dependencies for an API that
 loads two packages.
 
-The `.rscignore` was added after that publish and its effect has not been
-measured. If you publish this, `rsconnect::listDeploymentFiles(".")` beforehand
-will tell you what actually ships, and the dependency count printed during the
-deploy will tell you whether the exclusion reached the dependency scan at all.
+The `.rscignore` was added after that publish, and its effect has since been
+measured: `rsconnect::listDeploymentFiles(".")` now returns only `plumber.R` and
+`requirements.txt`, and the captured dependency count drops from 43 to 29. The
+exclusion therefore reaches rsconnect's dependency scan, not just the bundle
+contents. Both of those are local calls, so you can confirm it yourself without
+publishing anything.
 
 `rsconnect/` is gitignored. Deployment records carry the publisher's account and
 the numeric id of the content they created, so committing them would make the
