@@ -148,10 +148,16 @@ same is true of the Python version, which needs a `.python-version`,
 `pyproject.toml`, or `setup.cfg` to become a constraint. Both warnings are
 advisory: Connect falls back to major-minor matching and proceeds.
 
-`deploy.R` and this README are listed in `.rscignore` and do not ship. That is
-not tidiness. rsconnect scans bundled R files for dependencies, so a bundled
-`deploy.R` puts its own `rsconnect::deployAPI()` call into the manifest and
-drags the entire rsconnect dependency tree into the R build.
+`deploy.R` and this README are listed in `.rscignore`. That is not tidiness.
+rsconnect derives R dependencies by scanning R files, so `deploy.R`'s own
+`rsconnect::deployAPI()` call put rsconnect and its entire dependency tree into
+the manifest: the first publish captured 43 R dependencies for an API that
+loads two packages.
+
+The `.rscignore` was added after that publish and its effect has not been
+measured. If you publish this, `rsconnect::listDeploymentFiles(".")` beforehand
+will tell you what actually ships, and the dependency count printed during the
+deploy will tell you whether the exclusion reached the dependency scan at all.
 
 `rsconnect/` is gitignored. Deployment records carry the publisher's account and
 the numeric id of the content they created, so committing them would make the

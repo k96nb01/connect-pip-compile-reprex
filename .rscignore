@@ -1,10 +1,17 @@
 # Files excluded from the Connect bundle. Exact filenames only: this file
 # supports no wildcards, and directory entries are unreliable.
 
-# deploy.R matters more than it looks. rsconnect scans every bundled R file for
-# dependencies, so the rsconnect::deployAPI() call inside it drags rsconnect and
-# its whole tree (httr2, openssl, jose, snowflakeauth, curl, askpass and the
-# rest) into the manifest. Leaving it in took the R build job from roughly
-# twenty packages to forty-three, none of which this API uses at runtime.
+# deploy.R matters more than it looks. rsconnect derives R dependencies by
+# scanning R files, so the rsconnect::deployAPI() call inside deploy.R put
+# rsconnect and its whole tree (httr2, openssl, jose, snowflakeauth, curl,
+# askpass and the rest) into the manifest. The first publish, made before this
+# file existed, captured 43 R dependencies for an API that loads two packages.
+#
+# Whether excluding deploy.R here actually reduces that count is UNTESTED. It
+# depends on rsconnect scanning only the files it bundles rather than every R
+# file in the directory. Settle it locally, without deploying, with:
+#
+#   rsconnect::listDeploymentFiles(".")
+#   rsconnect::writeManifest(appDir = ".", python = ".venv/bin/python")
 deploy.R
 README.md
