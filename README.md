@@ -175,8 +175,10 @@ currently running, and it is empty the rest of the time.
 
 On the server where this was first seen, the fix was to let Connect use **`uv`**
 instead of pip. Connect supports both; the instance had been configured to
-override the default and use pip, and reverting that override was enough. uv does
-not call pip's private API, so the whole class of failure disappears.
+override the default and use pip. Reverting that override, **together with
+clearing the cached bootstrap**, was enough — neither on its own would have been,
+for the reason in the first bullet below. uv does not call pip's private API, so
+the whole class of failure disappears.
 
 Two details worth knowing if you try this:
 
@@ -190,7 +192,10 @@ Two details worth knowing if you try this:
   `Resolved N packages in Nms` is uv. A `pip-compile` traceback is not.
 
 Pinning pip to a version before the breaking release is the other route, and it
-also works, but it leaves you tracking pip releases forever.
+should also work — a version sweep off-server found that the last good pip
+compiles cleanly with `pip-tools 7.6.0`, and every release back from there did
+too. But we never got a clean server-side confirmation of the pin before uv made
+it moot, and it leaves you tracking pip releases forever.
 
 ## Using `/python` as a reticulate probe
 
