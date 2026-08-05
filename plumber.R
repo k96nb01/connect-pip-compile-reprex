@@ -23,6 +23,7 @@ library(plumber)
 
 #* Health check. Pure R, no Python involved.
 #* @get /echo
+#* @serializer unboxedJSON
 function() {
   list(ok = TRUE, r_version = as.character(getRversion()))
 }
@@ -30,6 +31,7 @@ function() {
 #* Report reticulate's Python configuration, and separately whether reticulate
 #* can actually bind to that Python. Answers in both cases.
 #* @get /python
+#* @serializer unboxedJSON
 function() {
   # py_discover_config() INSPECTS without initialising Python, so it still
   # answers on a host where reticulate cannot bind -- which is precisely the
