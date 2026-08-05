@@ -23,28 +23,56 @@ library(plumber)
 
 #* Health check. Pure R, no Python involved.
 #* @get /echo
+#* @serializer unboxedJSON
 function() {
   list(ok = TRUE, r_version = as.character(getRversion()))
 }
 
-#* Report reticulate's Python configuration and the one package in
-#* requirements.txt. Errors if reticulate cannot bind to Python at all.
+#* Report reticulate's Python configuration, and separately whether reticulate
+#* can actually bind to that Python. Answers in both cases.
 #* @get /python
+#* @serializer unboxedJSON
 function() {
-  cfg  <- reticulate::py_config()
-  toml <- reticulate::import("toml")
+  # py_discover_config() INSPECTS without initialising Python, so it still
+  # answers on a host where reticulate cannot bind -- which is precisely the
+  # case worth diagnosing. py_config() is the wrong call here: it runs
+  # ensure_python_initialized() first, so on a Python with no shared library it
+  # throws instead of telling you where it looked.
+  disc <- tryCatch(reticulate::py_discover_config(), error = function(e) e)
 
-  # py_config() leaves fields NULL or empty depending on how Python was found,
-  # and a NULL would silently vanish from the JSON. Report those as "(none)" so
-  # an absent libpython is visible rather than merely missing from the response.
-  fld <- function(x) if (is.null(x) || !length(x) || !nzchar(x[1])) "(none)" else as.character(x[1])
+  # Fields are frequently NULL -- libpython especially, which is the whole point
+  # -- and a NULL would silently vanish from the JSON. Report "(none)" so an
+  # absent libpython is a visible value rather than a missing key.
+  fld <- function(x) {
+    if (is.null(x) || !length(x)) return("(none)")
+    x <- as.character(x)[1]
+    if (is.na(x) || !nzchar(x)) "(none)" else x
+  }
+
+  discovered <- if (inherits(disc, "error")) {
+    list(error = conditionMessage(disc))
+  } else {
+    list(
+      python         = fld(disc$python),      # interpreter reticulate would use
+      libpython      = fld(disc$libpython),   # "(none)" => not found: the bug
+      prefix         = fld(disc$prefix),
+      virtualenv     = fld(disc$virtualenv),
+      version_string = fld(disc$version_string)
+    )
+  }
+
+  # Now the actual bind. This is what fails on a server whose Python was built
+  # without --enable-shared, and it is reported rather than thrown so that the
+  # discovery block above still reaches the caller.
+  bound <- tryCatch(
+    list(ok = TRUE, toml_version = reticulate::import("toml")$`__version__`),
+    error = function(e) list(ok = FALSE, error = conditionMessage(e))
+  )
 
   list(
-    python         = fld(cfg$python),          # interpreter Connect handed us
-    libpython      = fld(cfg$libpython),       # the shared library, if any
-    prefix         = fld(cfg$prefix),
-    virtualenv     = fld(cfg$virtualenv),
-    version_string = fld(cfg$version_string),
-    toml_version   = toml$`__version__`
+    discovered          = discovered,
+    reticulate_can_bind = isTRUE(bound$ok),
+    toml_version        = if (isTRUE(bound$ok)) bound$toml_version else "(unavailable)",
+    bind_error          = if (isTRUE(bound$ok)) "(none)" else bound$error
   )
 }
