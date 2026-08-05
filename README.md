@@ -77,9 +77,61 @@ block naming a 3.x version. If it does not, the `python` argument did not
 resolve and the path needs fixing. Delete `manifest.json` afterwards, since
 publishing regenerates it.
 
-Then edit `deploy.R` to name your own server and account, and run it. The R
-build job installs plumber, reticulate and their dependencies, which takes a
-few minutes on a cold cache and seconds on a warm one. The Python build job
+### Registering the server, if you have not published from this machine before
+
+`deployAPI()` resolves your account against a **local** registry that rsconnect
+keeps per machine. If nothing has been registered there, it fails with
+
+```
+Can't find account with `name` = "..." and `server` = "..."
+```
+
+which looks like a typo in your arguments but usually means the registry is
+simply empty. Create the entry once:
+
+```r
+rsconnect::addServer(
+  url      = "https://connect.example.com/",   # base URL, with the slash
+  name     = "my-connect",                     # a nickname you choose
+  validate = FALSE                             # see below
+)
+
+rsconnect::connectApiUser(
+  account = "your-connect-username",           # username, not your email
+  server  = "my-connect",                      # the nickname from above
+  apiKey  = Sys.getenv("CONNECT_API_KEY")      # see below
+)
+
+rsconnect::accounts()   # should now show a row for "my-connect"
+```
+
+Three things that trip people up here, in the order you will hit them:
+
+- **`addServer()` may reject a perfectly good server.** Recent Connect versions
+  blank the `version` field of `/__api__/server_settings` for unauthenticated
+  callers, and `addServer()` validates that field *before* you supply a key. You
+  get "``url`` does not appear to be a Posit Connect server" against a server
+  that is fine. `validate = FALSE` skips only that pre-auth probe;
+  `connectApiUser()` still authenticates for real, so a genuinely wrong URL
+  still fails there. Confirm for yourself with
+  `curl -s https://connect.example.com/__api__/server_settings` — the payload is
+  otherwise complete.
+- **Read the API key from an environment variable**, as above, rather than
+  pasting the literal string. `connectApiUser()` takes it as an ordinary
+  argument, so a literal lands in `.Rhistory` and in any console transcript you
+  later paste into a ticket. Put it in `~/.Renviron`.
+- **`server` wants the nickname, not a URL, and `account` wants a username, not
+  an email address.**
+
+### Publishing
+
+Then edit `deploy.R` to name your own server and account, and run it. Replace
+each placeholder string **entirely** — they are deliberately written without
+angle brackets, because `<>` left behind in the edited value produces exactly
+the "Can't find account" error above.
+
+The R build job installs plumber, reticulate and their dependencies, which takes
+a few minutes on a cold cache and seconds on a warm one. The Python build job
 follows as a separate job with its own key, and that is the one that fails.
 
 ## Reading the log
@@ -118,6 +170,64 @@ contain the unwanted pip version after the first is cleared.
 Note that `/opt/rstudio-connect/mnt/app` is not one of these. It appears in the
 log as `Working directory`, it is the scratch directory for whichever build is
 currently running, and it is empty the rest of the time.
+
+## What fixed it
+
+On the server where this was first seen, the fix was to let Connect use **`uv`**
+instead of pip. Connect supports both; the instance had been configured to
+override the default and use pip. Reverting that override, **together with
+clearing the cached bootstrap**, was enough — neither on its own would have been,
+for the reason in the first bullet below. uv does not call pip's private API, so
+the whole class of failure disappears.
+
+Two details worth knowing if you try this:
+
+- **Clear the cached bootstrap at the same time.** Connect commits a bootstrap
+  environment and reuses it, so a configuration change alone can appear to do
+  nothing. Three separate rebuild attempts on the affected server silently
+  exercised the old cached environment before the caches were finally cleared.
+  Use the "Reading the log" section above to tell which one you got.
+- **`Generating lockfile ... from requirements.txt` still appears under uv**, so
+  that line does not tell you which tool ran. The giveaway is what follows it:
+  `Resolved N packages in Nms` is uv. A `pip-compile` traceback is not.
+
+Pinning pip to a version before the breaking release is the other route, and it
+should also work — a version sweep off-server found that the last good pip
+compiles cleanly with `pip-tools 7.6.0`, and every release back from there did
+too. But we never got a clean server-side confirmation of the pin before uv made
+it moot, and it leaves you tracking pip releases forever.
+
+## Using `/python` as a reticulate probe
+
+Once the build succeeds, the `/python` endpoint is useful in its own right,
+beyond proving the environment exists. It returns `reticulate::py_config()`, so a
+single GET tells you which interpreter Connect actually gave the content and
+whether reticulate can bind to it at all.
+
+That matters because R content using reticulate has a *second*, independent way
+to fail on a freshly built server: reticulate embeds CPython into the R process
+and needs a real `libpython3.x.so` to link against. A Python built with a plain
+`./configure && make install` does not have one, and content that touches
+reticulate dies at startup with
+
+```
+Error: Python shared library not found, Python bindings not loaded.
+```
+
+The admin-side check is:
+
+```bash
+/opt/python/3.x.y/bin/python3.x -c \
+  "import sysconfig; print(sysconfig.get_config_var('Py_ENABLE_SHARED'))"
+```
+
+`1` means it was built with `--enable-shared`, `0` means it was not.
+
+This content is a convenient probe for that because it calls reticulate **lazily,
+inside the endpoint**, rather than at startup. It will therefore start and serve
+`/echo` even on a server where reticulate cannot load Python, and fail only when
+you request `/python` — which isolates the problem instead of taking the whole
+process down.
 
 ## What success looks like
 
