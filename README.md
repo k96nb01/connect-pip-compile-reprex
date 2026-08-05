@@ -200,9 +200,35 @@ it moot, and it leaves you tracking pip releases forever.
 ## Using `/python` as a reticulate probe
 
 Once the build succeeds, the `/python` endpoint is useful in its own right,
-beyond proving the environment exists. It returns `reticulate::py_config()`, so a
-single GET tells you which interpreter Connect actually gave the content and
-whether reticulate can bind to it at all.
+beyond proving the environment exists. A single GET reports two independent
+things: **where reticulate looked** for a Python, and **whether it could actually
+bind** to it.
+
+```json
+{
+  "discovered": {
+    "python":         "/opt/rstudio-connect/mnt/app/python/env/bin/python",
+    "libpython":      "(none)",
+    "prefix":         "...",
+    "virtualenv":     "...",
+    "version_string": "..."
+  },
+  "reticulate_can_bind": false,
+  "toml_version":        "(unavailable)",
+  "bind_error":          "Python shared library not found, Python bindings not loaded."
+}
+```
+
+`"libpython": "(none)"` alongside `"reticulate_can_bind": false` is the signature
+of the shared-library problem described below.
+
+The endpoint deliberately uses `reticulate::py_discover_config()` for the
+discovery half rather than `py_config()`. `py_config()` calls
+`ensure_python_initialized()` first, so on exactly the broken host you want
+diagnosed it **throws** instead of telling you where it looked;
+`py_discover_config()` inspects without initialising and still answers. The bind
+attempt is made separately and its error is returned rather than raised, so one
+request answers even when everything is wrong.
 
 That matters because R content using reticulate has a *second*, independent way
 to fail on a freshly built server: reticulate embeds CPython into the R process
